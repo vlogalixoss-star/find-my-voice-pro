@@ -218,6 +218,9 @@ class VoiceListeningService : Service() {
             var frameCounter = 0
             var consecutiveEmptyReads = 0
             var lastTriggerEpochMs = 0L
+            var previousRmsDb = -90f
+            var firstClapMs = 0L
+            var lastClapCandidateMs = 0L
 
             while (isActive) {
                 val read = recorder.read(readChunk, 0, hopSamples)
@@ -263,8 +266,56 @@ class VoiceListeningService : Service() {
                 dbWindow.addLast(rmsDb)
                 frameCounter++
 
-                // Evaluate every 80ms (8 frames) when not currently alerting, with 4s cooldown
+                // Offline double-clap detection using the microphone stream.
                 val nowMs = System.currentTimeMillis()
+                if (firstClapMs != 0L && nowMs - firstClapMs > 1000L) {
+                    firstClapMs = 0L
+                }
+
+                val clapThreshold = max(-36f, noiseFloorDb + 14f)
+                val clapPeak = rmsDb >= clapThreshold &&
+                    zcr >= 0.28f &&
+                    rmsDb - previousRmsDb >= 4.0f
+
+                if (clapPeak &&
+                    nowMs - lastClapCandidateMs >= 220L &&
+                    !AlertAudioPlayer.isLoopingAlert.value &&
+                    nowMs - lastTriggerEpochMs > 4000L
+                ) {
+                    if (firstClapMs != 0L && nowMs - firstClapMs in 220L..1000L) {
+                        firstClapMs = 0L
+                        lastTriggerEpochMs = nowMs
+                        val clapSettings = prefsRepo.settingsFlow.first()
+                        _state.value = ListeningEngineState.ALERT_TRIGGERED
+                        AlertAudioPlayer.startRepeatingAlert(
+                            context = applicationContext,
+                            voiceMode = clapSettings.voiceMode,
+                            ringtoneId = clapSettings.ringtoneId,
+                            vibrate = clapSettings.vibrateOnAlert
+                        )
+                        updateNotification(
+                            title = getString(R.string.notif_alert_title),
+                            text = "تم العثور على الهاتف بالتصفيق",
+                            isAlert = true
+                        )
+                        db.alertHistoryDao().insertEvent(
+                            AlertHistoryEntity(
+                                eventType = "CLAP_DETECTED",
+                                title = "Phone Found by Double Clap",
+                                detail = "Offline double-clap detection",
+                                source = "LOCAL"
+                            )
+                        )
+                        mfccWindow.clear()
+                        dbWindow.clear()
+                    } else {
+                        firstClapMs = nowMs
+                    }
+                    lastClapCandidateMs = nowMs
+                }
+                previousRmsDb = rmsDb
+
+                // Evaluate every 80ms (8 frames) when not currently alerting, with 4s cooldown
                 if (frameCounter % 8 == 0 &&
                     !AlertAudioPlayer.isLoopingAlert.value &&
                     nowMs - lastTriggerEpochMs > 4000L &&
