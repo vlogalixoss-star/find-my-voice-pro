@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Find My Voice Pro</string>
+    <string name="notif_listening_title">Find My Voice Pro • Listening</string>
+    <string name="notif_listening_starting">Starting offline keyword engine…</string>
+    <string name="notif_listening_body">Listening for wake word: %1$s</string>
+    <string name="notif_alert_title">Wake word detected!</string>
+    <string name="notif_alert_body">Responding to: %1$s</string>
+    <string name="action_stop_alert">Stop Alert</string>
+    <string name="action_stop_listening">Stop Listening</string>
+    <string name="notif_recovery_title">Phone Recovery Sync</string>
+    <string name="notif_recovery_body">Syncing location and remote alert commands</string>
+    <string name="action_stop_sync">Stop Sync</string>
+</resources>

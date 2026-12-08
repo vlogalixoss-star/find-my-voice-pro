@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Find My Voice Pro</string>
+    <string name="notif_listening_title">Find My Voice Pro • يستمع الآن</string>
+    <string name="notif_listening_starting">جاري تشغيل محرك التعرف الصوتي دون إنترنت…</string>
+    <string name="notif_listening_body">يستمع لكلمة النداء: %1$s</string>
+    <string name="notif_alert_title">تم اكتشاف كلمة النداء!</string>
+    <string name="notif_alert_body">يرد الهاتف الآن على: %1$s</string>
+    <string name="action_stop_alert">إيقاف التنبيه</string>
+    <string name="action_stop_listening">إيقاف الاستماع</string>
+    <string name="notif_recovery_title">مزامنة استرداد الهاتف</string>
+    <string name="notif_recovery_body">تحديد الموقع ومراقبة أوامر التنبيه عن بُعد</string>
+    <string name="action_stop_sync">إيقاف المزامنة</string>
+</resources>

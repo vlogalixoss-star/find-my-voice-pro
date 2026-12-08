@@ -1,0 +1,6 @@
+{
+  "name": "Find My Voice Pro",
+  "description": "Offline voice keyword phone finder and secure remote device recovery with Premium Glassmorphism UI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

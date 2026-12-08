@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Find My Voice Pro</string>
+    <string name="notif_listening_title">Find My Voice Pro • À l\'écoute</string>
+    <string name="notif_listening_starting">Démarrage du moteur hors ligne…</string>
+    <string name="notif_listening_body">Écoute du mot-clé : %1$s</string>
+    <string name="notif_alert_title">Mot-clé détecté !</string>
+    <string name="notif_alert_body">Réponse active pour : %1$s</string>
+    <string name="action_stop_alert">Arrêter l\'alerte</string>
+    <string name="action_stop_listening">Arrêter l\'écoute</string>
+    <string name="notif_recovery_title">Synchronisation de récupération</string>
+    <string name="notif_recovery_body">Localisation et commandes d\'alerte à distance</string>
+    <string name="action_stop_sync">Arrêter la synchro</string>
+</resources>

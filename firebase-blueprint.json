@@ -1,0 +1,118 @@
+{
+  "entities": {
+    "Device": {
+      "title": "Device",
+      "description": "Registered Android device for remote recovery, location sharing, and remote audio alerts.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Firebase Auth UID of the device owner." },
+        "deviceName": { "type": "string", "description": "User-assigned device name." },
+        "deviceModel": { "type": "string", "description": "Hardware model label." },
+        "wakeWordLabel": { "type": "string", "description": "Configured wake word display label." },
+        "voiceMode": { "type": "string", "enum": ["MALE", "FEMALE", "RINGTONE", "CUSTOM"] },
+        "ringtoneId": { "type": "string", "enum": ["beacon_pulse", "chime_alert", "radar_sonar"] },
+        "codeHint": { "type": "string", "description": "Masked hint of the recovery code, never plaintext." },
+        "activeLookupKey": { "type": "string", "description": "SHA-256 lookup digest derived from recovery code." },
+        "lastProofKey": { "type": "string", "description": "Proof lookup digest supplied when linking a recovery phone." },
+        "onlineStatus": { "type": "string", "enum": ["ONLINE", "OFFLINE", "LAST_KNOWN"] },
+        "locationSharingEnabled": { "type": "boolean" },
+        "hasLocation": { "type": "boolean" },
+        "lastLat": { "type": "number" },
+        "lastLng": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "locationUpdatedAt": { "type": "string", "format": "date-time" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "remoteAlertCommand": { "type": "string", "enum": ["NONE", "PLAY_MALE", "PLAY_FEMALE", "PLAY_RINGTONE", "STOP"] },
+        "remoteAlertNonce": { "type": "string" },
+        "remoteAlertStatus": { "type": "string", "enum": ["IDLE", "PENDING", "DELIVERED", "PLAYING", "STOPPED"] },
+        "remoteAlertUpdatedAt": { "type": "string", "format": "date-time" },
+        "authorizedUids": { "type": "array", "description": "UIDs authorized to view and control this device (owner + verified helpers)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "deviceName",
+        "deviceModel",
+        "wakeWordLabel",
+        "voiceMode",
+        "ringtoneId",
+        "codeHint",
+        "activeLookupKey",
+        "lastProofKey",
+        "onlineStatus",
+        "locationSharingEnabled",
+        "hasLocation",
+        "lastLat",
+        "lastLng",
+        "accuracyMeters",
+        "remoteAlertCommand",
+        "remoteAlertNonce",
+        "remoteAlertStatus",
+        "authorizedUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecoveryLink": {
+      "title": "RecoveryLink",
+      "description": "Cryptographic lookup and PBKDF2 verifier entry keyed by SHA-256(recoveryCode). Never stores plaintext code.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "salt": { "type": "string" },
+        "verifierHash": { "type": "string" },
+        "revoked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "deviceId", "salt", "verifierHash", "revoked", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Security, recovery, and alert event log entry for a device.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "authorizedUids": { "type": "array" },
+        "eventType": { "type": "string" },
+        "title": { "type": "string" },
+        "detail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "ownerUid", "authorizedUids", "eventType", "title", "detail", "createdAt"]
+    },
+    "RecoveryAttemptState": {
+      "title": "RecoveryAttemptState",
+      "description": "Per-user rate-limiting state for failed recovery code verification attempts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "failedCount": { "type": "integer" },
+        "lockedUntilEpochMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "failedCount", "lockedUntilEpochMs", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/Device" },
+      "description": "Device registry, location telemetry, and remote alert state."
+    },
+    "/recovery_links/{lookupKey}": {
+      "schema": { "$ref": "#/entities/RecoveryLink" },
+      "description": "Cryptographic recovery code lookup index (get-only, no list)."
+    },
+    "/devices/{deviceId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Audit trail of remote alerts, code rotations, and recovery links."
+    },
+    "/users/{userId}/recovery_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/RecoveryAttemptState" },
+      "description": "Per-user recovery code brute-force rate limit state."
+    }
+  }
+}
