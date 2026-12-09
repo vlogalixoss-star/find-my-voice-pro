@@ -150,8 +150,10 @@ object AcousticKeywordEngine {
 
         val clampedSens = sensitivity.coerceIn(5, 100)
         val maxWindowDb = liveWindowDb.maxOrNull() ?: -90f
-        // Require real speech energy meaningfully above adaptive noise floor
-        val minRequiredDb = max(-45f, noiseFloorDb + (14f - clampedSens * 0.06f))
+        // Far-field friendly gate: the voice only has to rise a few dB above the adaptive noise floor
+        // (relative SNR gate) instead of an absolute loudness, so a distant/quiet voice is still heard.
+        val snrMarginDb = (11f - clampedSens * 0.055f).coerceAtLeast(5f)
+        val minRequiredDb = max(-68f, noiseFloorDb + snrMarginDb)
         if (maxWindowDb < minRequiredDb) {
             return DetectionMatch(false, 0f, Float.MAX_VALUE, maxWindowDb)
         }
@@ -172,7 +174,10 @@ object AcousticKeywordEngine {
 
         // Threshold scales smoothly with sensitivity: higher sensitivity = allows slightly higher DTW distance
         // Typical cosine-normalized DTW distance for matching spoken keyword is ~0.18..0.42; non-matching speech is ~0.55..1.10
-        val distanceThreshold = 0.24f + (clampedSens / 100f) * 0.24f
+        // A distant voice is noisier/reverberant, so allow a small extra tolerance when the SNR is low.
+        val snrDb = maxWindowDb - noiseFloorDb
+        val farFieldBonus = 0.03f * ((20f - snrDb) / 14f).coerceIn(0f, 1f)
+        val distanceThreshold = 0.24f + (clampedSens / 100f) * 0.24f + farFieldBonus
 
         var bestDist = Float.MAX_VALUE
         for (template in templates) {
@@ -197,6 +202,20 @@ object AcousticKeywordEngine {
             normalizedDistance = bestDist,
             rmsDb = maxWindowDb
         )
+    }
+
+    /**
+     * Ambient noise-floor tracker shared by the listening service and the live sensitivity test.
+     * It drops quickly when the room gets quieter but rises very slowly, so a distant (quiet)
+     * voice is never "learned" as background noise.
+     */
+    fun updateNoiseFloor(current: Float, rmsDb: Float): Float {
+        val next = when {
+            rmsDb < current -> current + 0.06f * (rmsDb - current)
+            rmsDb < current + 6f -> current + 0.002f * (rmsDb - current)
+            else -> current + 0.0003f * (rmsDb - current)
+        }
+        return next.coerceIn(-80f, -28f)
     }
 
     /**
