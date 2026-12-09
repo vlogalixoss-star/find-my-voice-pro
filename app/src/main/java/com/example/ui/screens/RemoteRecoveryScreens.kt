@@ -63,11 +63,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.crypto.RecoveryCrypto
 import com.example.data.remote.DeviceRemoteDto
-import com.example.data.remote.GoogleAuthManager
 import com.example.data.remote.RecoveryVerifyOutcome
 import com.example.ui.components.GlassBackdrop
 import com.example.ui.components.GlassCard
@@ -84,6 +82,8 @@ import com.example.ui.theme.LocalGlassTokens
 import com.example.ui.viewmodel.RemoteRecoveryViewModel
 import com.example.ui.viewmodel.UiState
 import com.google.firebase.Timestamp
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import com.google.firebase.auth.FirebaseUser
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -114,10 +114,14 @@ fun RecoverPhoneScreen(
     val strings = LocalAppStrings.current
     val tokens = LocalGlassTokens.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var codeInput by remember { mutableStateOf("") }
     var showQrScanner by remember { mutableStateOf(false) }
+    var showAuthDialog by remember { mutableStateOf(false) }
+
+    if (showAuthDialog) {
+        UsernameAuthDialog(onDismiss = { showAuthDialog = false }, onAuthenticated = {})
+    }
 
     val camPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -170,27 +174,11 @@ fun RecoverPhoneScreen(
                             )
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            val credentialManager = remember { CredentialManager.create(context) }
-                            var isLoading by remember { mutableStateOf(false) }
                             LuminousActionButton(
-                                text = strings.signInWithGoogle,
-                                enabled = !isLoading,
-                                onClick = {
-                                    isLoading = true
-                                    GoogleAuthManager.onGoogleSignInClicked(
-                                        context = context,
-                                        credentialManager = credentialManager,
-                                        scope = scope,
-                                        onAuthSuccess = { isLoading = false },
-                                        onAuthError = { msg ->
-                                            isLoading = false
-                                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                        },
-                                        onAuthCancelled = { isLoading = false }
-                                    )
-                                },
+                                text = strings.signInWithUsername,
+                                onClick = { showAuthDialog = true },
                                 modifier = Modifier.fillMaxWidth(),
-                                testTag = "recover_google_signin_button"
+                                testTag = "recover_username_signin_button"
                             )
                         }
                     }
@@ -803,12 +791,10 @@ fun DeviceDetailsScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(strings.unlinkDeviceBtn, color = CrimsonAlert)
                             }
-                            val credMgr = remember { CredentialManager.create(context) }
                             OutlinedButton(
                                 onClick = {
-                                    GoogleAuthManager.signOut(credMgr, scope) {
-                                        onSignedOut()
-                                    }
+                                    Firebase.auth.signOut()
+                                    onSignedOut()
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {

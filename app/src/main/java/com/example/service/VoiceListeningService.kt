@@ -291,7 +291,8 @@ class VoiceListeningService : Service() {
                             context = applicationContext,
                             voiceMode = clapSettings.voiceMode,
                             ringtoneId = clapSettings.ringtoneId,
-                            vibrate = clapSettings.vibrateOnAlert
+                            vibrate = clapSettings.vibrateOnAlert,
+                            customRingtoneUri = clapSettings.customRingtoneUri
                         )
                         updateNotification(
                             title = getString(R.string.notif_alert_title),
@@ -337,7 +338,8 @@ class VoiceListeningService : Service() {
                             context = applicationContext,
                             voiceMode = liveSettings.voiceMode,
                             ringtoneId = liveSettings.ringtoneId,
-                            vibrate = liveSettings.vibrateOnAlert
+                            vibrate = liveSettings.vibrateOnAlert,
+                            customRingtoneUri = liveSettings.customRingtoneUri
                         )
                         updateNotification(
                             title = getString(R.string.notif_alert_title),

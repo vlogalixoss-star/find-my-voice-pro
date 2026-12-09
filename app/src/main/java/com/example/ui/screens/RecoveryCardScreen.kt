@@ -74,14 +74,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.card.PrintableRecoveryCardData
 import com.example.core.card.QrCodeHelper
 import com.example.core.card.RecoveryCardPdfPrinter
 import com.example.core.crypto.RecoveryCrypto
-import com.example.data.remote.GoogleAuthManager
 import com.example.ui.components.GlassBackdrop
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassStatusPill
@@ -132,6 +130,11 @@ fun RecoveryCardScreen(
     var showQrModal by remember { mutableStateOf(false) }
     var showEditNameDialog by remember { mutableStateOf(false) }
     var showGuideExpanded by remember { mutableStateOf(true) }
+    var showAuthDialog by remember { mutableStateOf(false) }
+
+    if (showAuthDialog) {
+        UsernameAuthDialog(onDismiss = { showAuthDialog = false }, onAuthenticated = {})
+    }
 
     LaunchedEffect(settings.deviceId, settings.recoveryCodeMasked) {
         decryptedCode = localViewModel.getDecryptedRecoveryCode()
@@ -468,27 +471,11 @@ fun RecoveryCardScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         if (currentUser == null) {
-                            val credMgr = remember { CredentialManager.create(context) }
-                            var signingIn by remember { mutableStateOf(false) }
                             LuminousActionButton(
-                                text = strings.signInWithGoogle,
-                                enabled = !signingIn,
-                                onClick = {
-                                    signingIn = true
-                                    GoogleAuthManager.onGoogleSignInClicked(
-                                        context = context,
-                                        credentialManager = credMgr,
-                                        scope = scope,
-                                        onAuthSuccess = { signingIn = false },
-                                        onAuthError = { msg ->
-                                            signingIn = false
-                                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                        },
-                                        onAuthCancelled = { signingIn = false }
-                                    )
-                                },
+                                text = strings.signInWithUsername,
+                                onClick = { showAuthDialog = true },
                                 modifier = Modifier.fillMaxWidth(),
-                                testTag = "card_google_signin_button"
+                                testTag = "card_username_signin_button"
                             )
                         } else if (remoteViewModel != null) {
                             LuminousActionButton(

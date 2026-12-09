@@ -42,7 +42,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -54,7 +53,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -68,7 +66,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.data.local.AppDatabase
 import com.example.data.local.UserPreferencesRepository
-import com.example.data.remote.GoogleAuthManager
 import com.example.data.remote.RemoteRecoveryRepository
 import com.example.data.remote.authStateFlow
 import com.example.service.LocationRecoveryService
@@ -118,8 +115,6 @@ private data class TopLevelTab(
 @Composable
 private fun FindMyVoiceRootApp() {
     val context = LocalContext.current.applicationContext
-    val activityContext = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     val prefsRepo = remember(context) { UserPreferencesRepository(context) }
     val db = remember(context) { AppDatabase.getInstance(context) }
@@ -133,18 +128,6 @@ private fun FindMyVoiceRootApp() {
     val settings by localVoiceViewModel.settings.collectAsStateWithLifecycle()
     val currentUser by remember { Firebase.auth.authStateFlow() }
         .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
-
-    // Silent startup Credential Manager attempt (never blocks local voice finding)
-    LaunchedEffect(Unit) {
-        val credentialManager = CredentialManager.create(activityContext)
-        GoogleAuthManager.attemptAutoSignIn(
-            context = activityContext,
-            credentialManager = credentialManager,
-            scope = scope,
-            onAuthSuccess = {},
-            onUnauthenticated = {}
-        )
-    }
 
     // Auth-gated RemoteRecoveryViewModel strictly scoped per signed-in user UID
     val remoteViewModel: RemoteRecoveryViewModel? = if (currentUser != null) {

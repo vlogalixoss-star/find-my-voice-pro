@@ -243,7 +243,8 @@ class LocationRecoveryService : Service() {
                                 applicationContext,
                                 VoiceMode.RINGTONE,
                                 RingtoneId.fromId(device.ringtoneId),
-                                curSettings.vibrateOnAlert
+                                curSettings.vibrateOnAlert,
+                                curSettings.customRingtoneUri
                             )
                             remoteRepo.acknowledgeRemoteCommand(deviceId, "PLAYING")
                             logRemoteExec("Remote Ringtone Alert Played", "Command executed on device")

@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,11 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.AppLanguage
 import com.example.data.local.ThemePreference
-import com.example.data.remote.GoogleAuthManager
 import com.example.ui.components.GlassBackdrop
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassTopBar
@@ -58,6 +55,8 @@ import com.example.ui.viewmodel.LocalVoiceViewModel
 import com.example.ui.viewmodel.RemoteRecoveryViewModel
 import com.example.ui.viewmodel.UiState
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -291,10 +290,14 @@ fun SettingsScreen(
     val strings = LocalAppStrings.current
     val tokens = LocalGlassTokens.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val settings by localViewModel.settings.collectAsStateWithLifecycle()
 
     var deviceNameDraft by remember(settings.deviceName) { mutableStateOf(settings.deviceName) }
+    var showAuthDialog by remember { mutableStateOf(false) }
+
+    if (showAuthDialog) {
+        UsernameAuthDialog(onDismiss = { showAuthDialog = false }, onAuthenticated = {})
+    }
 
     GlassBackdrop(modifier = modifier) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -398,32 +401,19 @@ fun SettingsScreen(
 
                     // Account Card
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
-                        val credMgr = remember { CredentialManager.create(context) }
                         if (currentUser != null) {
-                            Text(currentUser.email ?: currentUser.uid, style = MaterialTheme.typography.titleMedium, color = tokens.accentCyan)
+                            Text(currentUser.displayName ?: currentUser.uid, style = MaterialTheme.typography.titleMedium, color = tokens.accentCyan)
                             Spacer(modifier = Modifier.height(8.dp))
                             OutlinedButton(
-                                onClick = { GoogleAuthManager.signOut(credMgr, scope) },
+                                onClick = { Firebase.auth.signOut() },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(strings.signOutBtn)
                             }
                         } else {
-                            var loading by remember { mutableStateOf(false) }
                             LuminousActionButton(
-                                text = strings.signInWithGoogle,
-                                enabled = !loading,
-                                onClick = {
-                                    loading = true
-                                    GoogleAuthManager.onGoogleSignInClicked(
-                                        context = context,
-                                        credentialManager = credMgr,
-                                        scope = scope,
-                                        onAuthSuccess = { loading = false },
-                                        onAuthError = { loading = false },
-                                        onAuthCancelled = { loading = false }
-                                    )
-                                },
+                                text = strings.signInWithUsername,
+                                onClick = { showAuthDialog = true },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }

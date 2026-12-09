@@ -120,7 +120,7 @@ object RecoveryCrypto {
 
     /**
      * Builds the QR code payload containing version, deviceId, and recovery code.
-     * Note: Scanning this QR code still requires Google Sign-In + server PBKDF2 verification.
+     * Note: Scanning this QR code still requires username account + server PBKDF2 verification.
      */
     fun buildQrPayload(deviceId: String, recoveryCode: String): String {
         return "fmv1|$deviceId|${formatCodeForDisplay(recoveryCode)}"

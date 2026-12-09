@@ -207,7 +207,7 @@ object RecoveryCardPdfPrinter {
             "• Keep this sheet outside your phone (paper safe / locked drawer).",
             "• احتفظ بهذا الكود في مكان آمن خارج هاتفك واكتبه على ورقة لا تضيع.",
             "• To recover a lost phone from another phone:",
-            "  1. Open Find My Voice Pro on another phone & sign in with Google.",
+            "  1. Open Find My Voice Pro on another phone & sign in with your username.",
             "  2. Select 'Recover My Phone' (استعادة هاتفي المفقود).",
             "  3. Enter the Recovery Code above or scan the QR Code.",
             "  4. View last known GPS location & send remote sound alerts if online.",

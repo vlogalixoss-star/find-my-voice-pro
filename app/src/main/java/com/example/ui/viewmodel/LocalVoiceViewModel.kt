@@ -142,6 +142,10 @@ class LocalVoiceViewModel(
         viewModelScope.launch { prefsRepo.setRingtoneId(ringtoneId) }
     }
 
+    fun setCustomRingtoneUri(uri: String?) {
+        viewModelScope.launch { prefsRepo.setCustomRingtoneUri(uri) }
+    }
+
     fun setVibrateOnAlert(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setVibrateOnAlert(enabled) }
     }
@@ -179,11 +183,11 @@ class LocalVoiceViewModel(
     }
 
     fun previewSound(mode: VoiceMode, ringtone: RingtoneId) {
-        AlertAudioPlayer.previewSound(appContext, mode, ringtone)
+        AlertAudioPlayer.previewSound(appContext, mode, ringtone, settings.value.customRingtoneUri)
     }
 
     fun testContinuousAlert(mode: VoiceMode, ringtone: RingtoneId, vibrate: Boolean) {
-        AlertAudioPlayer.startRepeatingAlert(appContext, mode, ringtone, vibrate)
+        AlertAudioPlayer.startRepeatingAlert(appContext, mode, ringtone, vibrate, settings.value.customRingtoneUri)
         viewModelScope.launch {
             db.alertHistoryDao().insertEvent(
                 AlertHistoryEntity(

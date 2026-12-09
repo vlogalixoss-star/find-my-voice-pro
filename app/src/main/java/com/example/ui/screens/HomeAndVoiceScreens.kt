@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -122,6 +123,22 @@ fun HomeScreen(
     val strings = LocalAppStrings.current
     val tokens = LocalGlassTokens.current
     val context = LocalContext.current
+
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+            }
+            viewModel.setCustomRingtoneUri(uri.toString())
+            viewModel.setVoiceMode(VoiceMode.RINGTONE)
+        }
+    }
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val templates by viewModel.templates.collectAsStateWithLifecycle()
@@ -487,6 +504,22 @@ fun VoiceSetupScreen(
     val tokens = LocalGlassTokens.current
     val context = LocalContext.current
 
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+            }
+            viewModel.setCustomRingtoneUri(uri.toString())
+            viewModel.setVoiceMode(VoiceMode.RINGTONE)
+        }
+    }
+
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val isRecordingCustom by viewModel.isRecordingCustomVoice.collectAsStateWithLifecycle()
     val hasCustom by viewModel.hasCustomVoice.collectAsStateWithLifecycle()
@@ -569,6 +602,20 @@ fun VoiceSetupScreen(
                                 color = tokens.accentCyan
                             )
                             Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { ringtonePickerLauncher.launch(arrayOf("audio/*")) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Rounded.MusicNote, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    if (settings.customRingtoneUri.isNotBlank()) {
+                                        strings.chooseCustomRingtone + " ✓"
+                                    } else {
+                                        strings.chooseCustomRingtone
+                                    }
+                                )
+                            }
                             val ringtones = listOf(
                                 RingtoneId.BEACON_PULSE to strings.ringtoneBeacon,
                                 RingtoneId.CHIME_ALERT to strings.ringtoneChime,
@@ -581,7 +628,7 @@ fun VoiceSetupScreen(
                                 ) {
                                     RadioButton(
                                         selected = settings.ringtoneId == ring,
-                                        onClick = { viewModel.setRingtoneId(ring) }
+                                        onClick = { viewModel.setCustomRingtoneUri(null); viewModel.setRingtoneId(ring) }
                                     )
                                     Text(
                                         text = name,
@@ -589,6 +636,7 @@ fun VoiceSetupScreen(
                                         color = tokens.textPrimary
                                     )
                                     OutlinedButton(onClick = {
+                                        viewModel.setCustomRingtoneUri(null)
                                         viewModel.setRingtoneId(ring)
                                         viewModel.previewSound(VoiceMode.RINGTONE, ring)
                                     }) {
@@ -773,6 +821,22 @@ fun SensitivityScreen(
     val strings = LocalAppStrings.current
     val tokens = LocalGlassTokens.current
     val context = LocalContext.current
+
+    val ringtonePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+            }
+            viewModel.setCustomRingtoneUri(uri.toString())
+            viewModel.setVoiceMode(VoiceMode.RINGTONE)
+        }
+    }
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val liveTestRunning by viewModel.liveTestRunning.collectAsStateWithLifecycle()

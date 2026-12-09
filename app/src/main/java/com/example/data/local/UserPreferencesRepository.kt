@@ -52,6 +52,7 @@ data class UserSettings(
     val sensitivity: Int = 68,
     val voiceMode: VoiceMode = VoiceMode.MALE,
     val ringtoneId: RingtoneId = RingtoneId.BEACON_PULSE,
+    val customRingtoneUri: String = "",
     val vibrateOnAlert: Boolean = true,
     val deviceId: String = "",
     val deviceName: String = Build.MODEL.orEmpty().ifBlank { "Android Phone" },
@@ -75,6 +76,7 @@ class UserPreferencesRepository(private val context: Context) {
         val SENSITIVITY = intPreferencesKey("sensitivity")
         val VOICE_MODE = stringPreferencesKey("voice_mode")
         val RINGTONE_ID = stringPreferencesKey("ringtone_id")
+        val CUSTOM_RINGTONE_URI = stringPreferencesKey("custom_ringtone_uri")
         val VIBRATE_ON_ALERT = booleanPreferencesKey("vibrate_on_alert")
         val DEVICE_ID = stringPreferencesKey("device_id")
         val DEVICE_NAME = stringPreferencesKey("device_name")
@@ -98,6 +100,7 @@ class UserPreferencesRepository(private val context: Context) {
             sensitivity = prefs[Keys.SENSITIVITY] ?: 68,
             voiceMode = VoiceMode.fromRaw(prefs[Keys.VOICE_MODE]),
             ringtoneId = RingtoneId.fromId(prefs[Keys.RINGTONE_ID]),
+            customRingtoneUri = prefs[Keys.CUSTOM_RINGTONE_URI].orEmpty(),
             vibrateOnAlert = prefs[Keys.VIBRATE_ON_ALERT] ?: true,
             deviceId = prefs[Keys.DEVICE_ID] ?: "",
             deviceName = prefs[Keys.DEVICE_NAME] ?: Build.MODEL.orEmpty().ifBlank { "Android Phone" },
@@ -196,6 +199,13 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setRingtoneId(ringtoneId: RingtoneId) {
         context.userPrefsDataStore.edit { it[Keys.RINGTONE_ID] = ringtoneId.id }
+    }
+
+    suspend fun setCustomRingtoneUri(uri: String?) {
+        context.userPrefsDataStore.edit {
+            if (uri.isNullOrBlank()) it.remove(Keys.CUSTOM_RINGTONE_URI)
+            else it[Keys.CUSTOM_RINGTONE_URI] = uri
+        }
     }
 
     suspend fun setVibrateOnAlert(enabled: Boolean) {

@@ -43,7 +43,7 @@ class RemoteRecoveryRepository(
 
     private fun requireUserId(): String {
         return auth.currentUser?.uid
-            ?: throw IllegalStateException("Google Sign-In required before remote recovery operations.")
+            ?: throw IllegalStateException("Username account required before remote recovery operations.")
     }
 
     fun observeOwnedDevices(uid: String): Flow<List<DeviceRemoteDto>> = flow {

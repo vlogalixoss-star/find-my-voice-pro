@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -76,7 +77,8 @@ object AlertAudioPlayer {
         context: Context,
         voiceMode: VoiceMode,
         ringtoneId: RingtoneId,
-        vibrate: Boolean = true
+        vibrate: Boolean = true,
+        customRingtoneUri: String? = null
     ) {
         stop()
         val appCtx = context.applicationContext
@@ -94,15 +96,20 @@ object AlertAudioPlayer {
                 }
             }
         } else {
-            val resId = resolveRawResource(voiceMode, ringtoneId)
-            playMediaResource(appCtx, resId, looping = true)
+            if (voiceMode == VoiceMode.RINGTONE && !customRingtoneUri.isNullOrBlank()) {
+                playMediaUri(appCtx, Uri.parse(customRingtoneUri), looping = true)
+            } else {
+                val resId = resolveRawResource(voiceMode, ringtoneId)
+                playMediaResource(appCtx, resId, looping = true)
+            }
         }
     }
 
     fun previewSound(
         context: Context,
         voiceMode: VoiceMode,
-        ringtoneId: RingtoneId
+        ringtoneId: RingtoneId,
+        customRingtoneUri: String? = null
     ) {
         stop()
         val appCtx = context.applicationContext
@@ -115,8 +122,12 @@ object AlertAudioPlayer {
                 _isPlaying.value = false
             }
         } else {
-            val resId = resolveRawResource(voiceMode, ringtoneId)
-            playMediaResource(appCtx, resId, looping = false)
+            if (voiceMode == VoiceMode.RINGTONE && !customRingtoneUri.isNullOrBlank()) {
+                playMediaUri(appCtx, Uri.parse(customRingtoneUri), looping = false)
+            } else {
+                val resId = resolveRawResource(voiceMode, ringtoneId)
+                playMediaResource(appCtx, resId, looping = false)
+            }
         }
     }
 
@@ -155,6 +166,33 @@ object AlertAudioPlayer {
             VoiceMode.FEMALE -> R.raw.voice_female_here
             VoiceMode.RINGTONE -> ringtoneId.resId
             VoiceMode.CUSTOM -> R.raw.voice_male_here
+        }
+    }
+
+    private fun playMediaUri(context: Context, uri: Uri, looping: Boolean) {
+        try {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            val mp = MediaPlayer()
+            mp.setAudioAttributes(attrs)
+            mp.setDataSource(context, uri)
+            mp.isLooping = looping
+            mp.setOnCompletionListener {
+                if (!looping) stop(context)
+            }
+            mp.setOnErrorListener { _, _, _ ->
+                stop(context)
+                true
+            }
+            mediaPlayer = mp
+            mp.setOnPreparedListener {
+                if (mediaPlayer === mp) mp.start() else mp.release()
+            }
+            mp.prepareAsync()
+        } catch (_: Exception) {
+            stop(context)
         }
     }
 
