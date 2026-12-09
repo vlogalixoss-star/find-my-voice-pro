@@ -167,11 +167,21 @@ fun RecoverPhoneScreen(
                                 color = tokens.textSecondary,
                                 textAlign = TextAlign.Center
                             )
+                            val authError by AnonymousSession.lastError.collectAsStateWithLifecycle()
+                            authError?.let { err ->
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = tokens.textSecondary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                             Spacer(modifier = Modifier.height(18.dp))
 
                             LuminousActionButton(
                                 text = strings.signInWithUsername,
-                                onClick = { AnonymousSession.ensureSignedIn() },
+                                onClick = { AnonymousSession.ensureSignedIn(force = true) },
                                 modifier = Modifier.fillMaxWidth(),
                                 testTag = "recover_username_signin_button"
                             )
