@@ -327,6 +327,8 @@ class LocalVoiceViewModel(
                 val dbWin = ArrayDeque<Float>(160)
                 var noiseFloor = -60f
                 var step = 0
+                val noiseMel = FloatArray(AcousticKeywordEngine.NUM_MEL_BANDS)
+                var noiseMelFrames = 0
 
                 while (isActive) {
                     val read = rec.read(chunk, 0, hop)
@@ -348,7 +350,16 @@ class LocalVoiceViewModel(
                         AcousticKeywordEngine.updateNoiseFloor(noiseFloor, dbVal)
                     }
                     val fFrame = FloatArray(frameLen) { i -> rolling[i] / 32768f }
-                    val mfcc = AcousticKeywordEngine.computeMfccFrame(fFrame)
+                    val mel = AcousticKeywordEngine.computeMelPower(fFrame)
+                    if (step < 30 || dbVal < noiseFloor + 4f) {
+                        val alpha = if (noiseMelFrames == 0) 1f else if (noiseMelFrames < 30) 0.15f else 0.03f
+                        AcousticKeywordEngine.updateNoiseMel(noiseMel, mel, alpha)
+                        noiseMelFrames++
+                    }
+                    val mfcc = AcousticKeywordEngine.mfccFromMelPower(
+                        mel,
+                        if (noiseMelFrames >= 20) noiseMel else null
+                    )
                     if (mfccWin.size >= 160) {
                         mfccWin.removeFirst()
                         dbWin.removeFirst()
