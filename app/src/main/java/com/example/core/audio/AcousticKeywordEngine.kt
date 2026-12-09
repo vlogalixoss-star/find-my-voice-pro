@@ -35,6 +35,14 @@ object AcousticKeywordEngine {
         (0.54 - 0.46 * cos(2.0 * PI * i / (FRAME_SIZE - 1))).toFloat()
     }
 
+    // Noise-robust live features: spectral subtraction of the tracked ambient noise (mel power domain)
+    private const val NOISE_OVERSUBTRACTION = 1.0f
+    private const val SPECTRAL_FLOOR = 0.12f
+
+    // Match hypotheses (so the result does not depend on a perfect voice-activity cut)
+    private val END_OFFSETS = intArrayOf(2, -4)
+    private val LENGTH_RATIOS = floatArrayOf(0.85f, 1.0f, 1.2f)
+
     private val melFilterbank: Array<FloatArray> by lazy { buildMelFilterbank() }
     private val dctMatrix: Array<FloatArray> by lazy { buildDctMatrix() }
 
@@ -158,17 +166,41 @@ object AcousticKeywordEngine {
             return DetectionMatch(false, 0f, Float.MAX_VALUE, maxWindowDb)
         }
 
-        // Extract active speech slice from the trailing window
-        val activeGateDb = max(minRequiredDb - 6f, maxWindowDb - 20f)
-        val activeIndices = liveWindowDb.indices.filter { liveWindowDb[it] >= activeGateDb }
-        if (activeIndices.size < 14) {
-            return DetectionMatch(false, 0f, Float.MAX_VALUE, maxWindowDb)
+        // Locate the active speech region inside the trailing window. Only runs of at least 4
+        // consecutive loud frames count, so noise flicker cannot shift the boundaries.
+        val activeGateDb = max(noiseFloorDb + 4.5f, maxWindowDb - 20f)
+        val lastIndex = min(liveWindowFrames.lastIndex, liveWindowDb.lastIndex)
+        val isActiveFrame = BooleanArray(lastIndex + 1)
+        var pos = 0
+        while (pos <= lastIndex) {
+            if (liveWindowDb[pos] >= activeGateDb) {
+                var runEnd = pos
+                while (runEnd <= lastIndex && liveWindowDb[runEnd] >= activeGateDb) {
+                    runEnd++
+                }
+                if (runEnd - pos >= 4) {
+                    for (k in pos until runEnd) {
+                        isActiveFrame[k] = true
+                    }
+                }
+                pos = runEnd
+            } else {
+                pos++
+            }
         }
-        val sliceStart = max(0, activeIndices.first() - 2)
-        val sliceEnd = min(liveWindowFrames.lastIndex, activeIndices.last() + 2)
-        val candidate = applyCepstralMeanNormalization(liveWindowFrames.subList(sliceStart, sliceEnd + 1))
-
-        if (candidate.size < 16) {
+        var firstActive = -1
+        var lastActive = -1
+        var activeCount = 0
+        val activePrefix = IntArray(lastIndex + 2)
+        for (idx in 0..lastIndex) {
+            if (isActiveFrame[idx]) {
+                if (firstActive == -1) firstActive = idx
+                lastActive = idx
+                activeCount++
+            }
+            activePrefix[idx + 1] = activeCount
+        }
+        if (activeCount < 14) {
             return DetectionMatch(false, 0f, Float.MAX_VALUE, maxWindowDb)
         }
 
@@ -176,18 +208,50 @@ object AcousticKeywordEngine {
         // Typical cosine-normalized DTW distance for matching spoken keyword is ~0.18..0.42; non-matching speech is ~0.55..1.10
         // A distant voice is noisier/reverberant, so allow a small extra tolerance when the SNR is low.
         val snrDb = maxWindowDb - noiseFloorDb
-        val farFieldBonus = 0.03f * ((20f - snrDb) / 14f).coerceIn(0f, 1f)
+        val farFieldBonus = 0.05f * ((20f - snrDb) / 14f).coerceIn(0f, 1f)
         val distanceThreshold = 0.24f + (clampedSens / 100f) * 0.24f + farFieldBonus
 
-        var bestDist = Float.MAX_VALUE
-        for (template in templates) {
-            if (template.isEmpty()) continue
-            // Reject wild duration mismatches (>2.4x difference) to reduce false positives on long chatter
-            val lenRatio = candidate.size.toFloat() / template.size.toFloat()
-            if (lenRatio < 0.45f || lenRatio > 2.3f) continue
+        // Hypothesis 0: the whole active region (original behaviour)
+        val wholeStart = max(0, firstActive - 2)
+        val wholeEnd = min(lastIndex, lastActive + 2)
+        val wholeCandidate: List<FloatArray> = if (wholeEnd - wholeStart + 1 >= 16) {
+            applyCepstralMeanNormalization(liveWindowFrames.subList(wholeStart, wholeEnd + 1))
+        } else {
+            emptyList()
+        }
 
-            val dist = computeNormalizedDtwDistance(template, candidate)
-            if (dist < bestDist) bestDist = dist
+        var bestDist = Float.MAX_VALUE
+        templateLoop@ for (template in templates) {
+            if (template.isEmpty()) continue
+
+            if (wholeCandidate.isNotEmpty()) {
+                // Reject wild duration mismatches (>2.3x difference) to reduce false positives on long chatter
+                val lenRatio = wholeCandidate.size.toFloat() / template.size.toFloat()
+                if (lenRatio >= 0.45f && lenRatio <= 2.3f) {
+                    val d = computeNormalizedDtwDistance(template, wholeCandidate)
+                    if (d < bestDist) bestDist = d
+                    if (bestDist <= distanceThreshold) break@templateLoop
+                }
+            }
+
+            // Hypotheses aligned to the end of the speech (a noise before the word cannot spoil them)
+            for (endOffset in END_OFFSETS) {
+                val end = min(lastIndex, lastActive + endOffset)
+                for (ratio in LENGTH_RATIOS) {
+                    val len = (template.size * ratio).toInt()
+                    val d = hypothesisDistance(liveWindowFrames, end - len + 1, end, template, activePrefix)
+                    if (d < bestDist) bestDist = d
+                    if (bestDist <= distanceThreshold) break@templateLoop
+                }
+            }
+
+            // Hypothesis aligned to the start of the speech (a noise after the word cannot spoil it)
+            val startAligned = max(0, firstActive - 2)
+            val dStart = hypothesisDistance(
+                liveWindowFrames, startAligned, startAligned + template.size - 1, template, activePrefix
+            )
+            if (dStart < bestDist) bestDist = dStart
+            if (bestDist <= distanceThreshold) break@templateLoop
         }
 
         val confidence = if (bestDist == Float.MAX_VALUE) {
@@ -202,6 +266,25 @@ object AcousticKeywordEngine {
             normalizedDistance = bestDist,
             rmsDb = maxWindowDb
         )
+    }
+
+    /**
+     * DTW distance between a template and the live segment [start, end], or MAX_VALUE when the
+     * segment is out of range or is mostly silence.
+     */
+    private fun hypothesisDistance(
+        frames: List<FloatArray>,
+        start: Int,
+        end: Int,
+        template: List<FloatArray>,
+        activePrefix: IntArray
+    ): Float {
+        val len = end - start + 1
+        if (start < 0 || len < 16 || end >= activePrefix.size - 1 || end >= frames.size) return Float.MAX_VALUE
+        val speechFrames = activePrefix[end + 1] - activePrefix[start]
+        if (speechFrames.toFloat() < len * 0.6f) return Float.MAX_VALUE
+        val candidate = applyCepstralMeanNormalization(frames.subList(start, end + 1))
+        return computeNormalizedDtwDistance(template, candidate)
     }
 
     /**
@@ -222,6 +305,13 @@ object AcousticKeywordEngine {
      * Computes 13 MFCC coefficients for a single 400-sample audio frame.
      */
     fun computeMfccFrame(samples: FloatArray): FloatArray {
+        return mfccFromMelPower(computeMelPower(samples), null)
+    }
+
+    /**
+     * Mel filterbank power (before the log) of one 400-sample frame.
+     */
+    fun computeMelPower(samples: FloatArray): FloatArray {
         val real = FloatArray(FFT_SIZE)
         val imag = FloatArray(FFT_SIZE)
 
@@ -243,13 +333,30 @@ object AcousticKeywordEngine {
             powerSpec[k] = (re * re + im * im) / FFT_SIZE
         }
 
-        // Mel filterbank log energies
-        val logMel = FloatArray(NUM_MEL_BANDS)
+        val mel = FloatArray(NUM_MEL_BANDS)
         for (m in 0 until NUM_MEL_BANDS) {
             var energy = 0.0
             val weights = melFilterbank[m]
             for (k in 0 until numBins) {
                 energy += powerSpec[k] * weights[k]
+            }
+            mel[m] = energy.toFloat()
+        }
+        return mel
+    }
+
+    /**
+     * Log + DCT-II stage. When [noiseMel] (the tracked ambient noise spectrum) is given, it is
+     * subtracted first (spectral subtraction) so a distant, noisy voice looks closer to the clean
+     * enrolled voice.
+     */
+    fun mfccFromMelPower(mel: FloatArray, noiseMel: FloatArray?): FloatArray {
+        val logMel = FloatArray(NUM_MEL_BANDS)
+        for (m in 0 until NUM_MEL_BANDS) {
+            var energy = mel[m].toDouble()
+            if (noiseMel != null) {
+                val cleaned = energy - NOISE_OVERSUBTRACTION * noiseMel[m]
+                energy = max(cleaned, SPECTRAL_FLOOR * energy)
             }
             logMel[m] = ln(max(energy, 1e-10)).toFloat()
         }
@@ -265,6 +372,13 @@ object AcousticKeywordEngine {
             mfcc[c] = sum.toFloat()
         }
         return mfcc
+    }
+
+    /** Moves the running ambient-noise spectrum towards [mel] by [alpha] (1.0 = replace). */
+    fun updateNoiseMel(noiseMel: FloatArray, mel: FloatArray, alpha: Float) {
+        for (m in 0 until NUM_MEL_BANDS) {
+            noiseMel[m] += alpha * (mel[m] - noiseMel[m])
+        }
     }
 
     fun computeFrameRmsDb(pcm: ShortArray, offset: Int = 0, length: Int = pcm.size): Float {
@@ -319,12 +433,16 @@ object AcousticKeywordEngine {
     }
 
     /**
-     * Length-normalized DTW using cosine distance between normalized MFCC vectors.
+     * Length-normalized DTW using cosine distance between normalized MFCC vectors (c1..c12).
      */
     fun computeNormalizedDtwDistance(seqA: List<FloatArray>, seqB: List<FloatArray>): Float {
         val n = seqA.size
         val m = seqB.size
         if (n == 0 || m == 0) return Float.MAX_VALUE
+
+        val unitA = toUnitVectors(seqA)
+        val unitB = toUnitVectors(seqB)
+        val dim = NUM_MFCC - 1
 
         val band = max(6, abs(n - m) + max(n, m) / 3)
         var prev = FloatArray(m + 1) { Float.POSITIVE_INFINITY }
@@ -335,9 +453,14 @@ object AcousticKeywordEngine {
             curr.fill(Float.POSITIVE_INFINITY)
             val jStart = max(1, i - band)
             val jEnd = min(m, i + band)
-            val vecA = seqA[i - 1]
+            val vecA = unitA[i - 1]
             for (j in jStart..jEnd) {
-                val cost = cosineDistance(vecA, seqB[j - 1])
+                val vecB = unitB[j - 1]
+                var dot = 0f
+                for (c in 0 until dim) {
+                    dot += vecA[c] * vecB[c]
+                }
+                val cost = 1f - dot.coerceIn(-1f, 1f)
                 val bestPrev = min(prev[j], min(curr[j - 1], prev[j - 1]))
                 curr[j] = cost + bestPrev
             }
@@ -351,19 +474,18 @@ object AcousticKeywordEngine {
         return total / (n + m).toFloat() * 2f
     }
 
-    private fun cosineDistance(a: FloatArray, b: FloatArray): Float {
-        var dot = 0f
-        var normA = 0f
-        var normB = 0f
-        for (i in 1 until min(a.size, b.size)) {
-            dot += a[i] * b[i]
-            normA += a[i] * a[i]
-            normB += b[i] * b[i]
+    /** c1..c12 of every frame scaled to unit length (a zero vector stays zero = distance 1). */
+    private fun toUnitVectors(seq: List<FloatArray>): Array<FloatArray> {
+        val dim = NUM_MFCC - 1
+        return Array(seq.size) { idx ->
+            val v = seq[idx]
+            var norm = 0f
+            for (c in 1 until NUM_MFCC) {
+                norm += v[c] * v[c]
+            }
+            val inv = if (norm > 1e-12f) 1f / sqrt(norm) else 0f
+            FloatArray(dim) { c -> v[c + 1] * inv }
         }
-        val denom = sqrt(normA) * sqrt(normB)
-        if (denom < 1e-6f) return 1f
-        val sim = (dot / denom).coerceIn(-1f, 1f)
-        return 1f - sim
     }
 
     private fun fftInPlace(real: FloatArray, imag: FloatArray) {
