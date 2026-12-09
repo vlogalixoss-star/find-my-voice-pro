@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -67,6 +68,7 @@ import androidx.navigation.toRoute
 import com.example.data.local.AppDatabase
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.remote.RemoteRecoveryRepository
+import com.example.data.remote.AnonymousSession
 import com.example.data.remote.authStateFlow
 import com.example.service.LocationRecoveryService
 import com.example.ui.components.GlassBackdrop
@@ -129,7 +131,15 @@ private fun FindMyVoiceRootApp() {
     val currentUser by remember { Firebase.auth.authStateFlow() }
         .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
 
-    // Auth-gated RemoteRecoveryViewModel strictly scoped per signed-in user UID
+    // No login screen: a private anonymous session is opened silently (retried until online)
+    LaunchedEffect(currentUser?.uid) {
+        while (Firebase.auth.currentUser == null) {
+            AnonymousSession.ensureSignedIn()
+            delay(4_000L)
+        }
+    }
+
+    // RemoteRecoveryViewModel strictly scoped per session UID
     val remoteViewModel: RemoteRecoveryViewModel? = if (currentUser != null) {
         val uid = currentUser!!.uid
         key(uid) {
