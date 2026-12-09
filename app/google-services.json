@@ -1,81 +1,27 @@
+
 {
   "project_info": {
-    "project_number": "59242077980",
-    "project_id": "gen-lang-client-0172818332",
-    "storage_bucket": "gen-lang-client-0172818332.firebasestorage.app"
+    "project_number": "719880269475",
+    "project_id": "find-my-voice-pro",
+    "storage_bucket": "find-my-voice-pro.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:59242077980:android:12dcfd4456d0c1f286a4d9",
+        "mobilesdk_app_id": "1:719880269475:android:07b73869773ea5d63f9916",
         "android_client_info": {
           "package_name": "com.aistudio.findmyvoice.k7m2px"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "59242077980-sak2jsn5qnir27l10kbrs0elfoljra50.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.aistudio.findmyvoice.k7m2px",
-            "certificate_hash": "2c8c881093fbf007e8e0cf3286200550a30ac67a"
-          }
-        },
-        {
-          "client_id": "59242077980-0um6tie5iidreledu9hd25llnbmtn2kp.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBTfWDeEfIoAuNsK3letTUh-YifCQp8vqM"
+          "current_key": "AIzaSyB1OeM5MolFsFxgmfBLJQ84rTcoUEbwXgw"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "59242077980-0um6tie5iidreledu9hd25llnbmtn2kp.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:59242077980:android:ab1129dad96765a386a4d9",
-        "android_client_info": {
-          "package_name": "com.example.teamriddle"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "59242077980-k2aermcrcm9igvkl11gca97o1gsrlbal.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.example.teamriddle",
-            "certificate_hash": "9d85668e380d715588f79c12d40493ea157c4821"
-          }
-        },
-        {
-          "client_id": "59242077980-0um6tie5iidreledu9hd25llnbmtn2kp.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyBTfWDeEfIoAuNsK3letTUh-YifCQp8vqM"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "59242077980-0um6tie5iidreledu9hd25llnbmtn2kp.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }
