@@ -130,12 +130,6 @@ fun RecoveryCardScreen(
     var showQrModal by remember { mutableStateOf(false) }
     var showEditNameDialog by remember { mutableStateOf(false) }
     var showGuideExpanded by remember { mutableStateOf(true) }
-    var showAuthDialog by remember { mutableStateOf(false) }
-
-    if (showAuthDialog) {
-        UsernameAuthDialog(onDismiss = { showAuthDialog = false }, onAuthenticated = {})
-    }
-
     LaunchedEffect(settings.deviceId, settings.recoveryCodeMasked) {
         decryptedCode = localViewModel.getDecryptedRecoveryCode()
     }
@@ -470,14 +464,7 @@ fun RecoveryCardScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        if (currentUser == null) {
-                            LuminousActionButton(
-                                text = strings.signInWithUsername,
-                                onClick = { showAuthDialog = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                testTag = "card_username_signin_button"
-                            )
-                        } else if (remoteViewModel != null) {
+                        if (currentUser != null && remoteViewModel != null) {
                             LuminousActionButton(
                                 text = strings.syncDeviceCloudBtn,
                                 icon = Icons.Rounded.CloudDone,
