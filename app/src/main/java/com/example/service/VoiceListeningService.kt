@@ -234,6 +234,9 @@ class VoiceListeningService : Service() {
             val dbWindow = ArrayDeque<Float>(190)
             var noiseFloorDb = -60f
             var frameCounter = 0
+            val noiseMel = FloatArray(AcousticKeywordEngine.NUM_MEL_BANDS)
+            var noiseMelFrames = 0
+            var nextEvalFrame = 0
             var consecutiveEmptyReads = 0
             var lastTriggerEpochMs = 0L
             var previousRmsDb = -90f
@@ -277,7 +280,17 @@ class VoiceListeningService : Service() {
 
                 // Convert to FloatArray for MFCC extraction
                 val floatFrame = FloatArray(frameSamples) { i -> rollingPcm[i] / 32768f }
-                val mfcc = AcousticKeywordEngine.computeMfccFrame(floatFrame)
+                val mel = AcousticKeywordEngine.computeMelPower(floatFrame)
+                // Track the ambient noise spectrum on quiet frames and subtract it from the live voice
+                if (frameCounter < 30 || rmsDb < noiseFloorDb + 4f) {
+                    val alpha = if (noiseMelFrames == 0) 1f else if (noiseMelFrames < 30) 0.15f else 0.03f
+                    AcousticKeywordEngine.updateNoiseMel(noiseMel, mel, alpha)
+                    noiseMelFrames++
+                }
+                val mfcc = AcousticKeywordEngine.mfccFromMelPower(
+                    mel,
+                    if (noiseMelFrames >= 20) noiseMel else null
+                )
 
                 if (mfccWindow.size >= 175) {
                     mfccWindow.removeFirst()
@@ -338,10 +351,9 @@ class VoiceListeningService : Service() {
                 previousRmsDb = rmsDb
 
                 // Evaluate every 40ms (4 frames) when not currently alerting, with 4s cooldown
-                if (frameCounter % 4 == 0 &&
+                if (frameCounter >= nextEvalFrame &&
                     !AlertAudioPlayer.isLoopingAlert.value &&
-                    nowMs - lastTriggerEpochMs > 4000L &&
-                    zcr < 0.42f // Filter pure high-frequency hiss/claps
+                    nowMs - lastTriggerEpochMs > 4000L
                 ) {
                     val liveSettings = settingsRef.get()
                     val result = AcousticKeywordEngine.matchAgainstTemplates(
@@ -352,6 +364,12 @@ class VoiceListeningService : Service() {
                         noiseFloorDb = noiseFloorDb
                     )
                     _lastMatchConfidence.value = result.confidence
+                    // Check often while speech is present, less often in silence / clearly different sounds
+                    nextEvalFrame = frameCounter + when {
+                        result.rmsDb < noiseFloorDb + 6f -> 8
+                        result.confidence < 0.15f -> 6
+                        else -> 4
+                    }
                     if (result.matched) {
                         lastTriggerEpochMs = nowMs
                         _state.value = ListeningEngineState.ALERT_TRIGGERED
