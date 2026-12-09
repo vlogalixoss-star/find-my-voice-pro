@@ -325,7 +325,7 @@ class LocalVoiceViewModel(
                 var filled = 0
                 val mfccWin = ArrayDeque<FloatArray>(160)
                 val dbWin = ArrayDeque<Float>(160)
-                var noiseFloor = -52f
+                var noiseFloor = -60f
                 var step = 0
 
                 while (isActive) {
@@ -342,8 +342,10 @@ class LocalVoiceViewModel(
                     }
                     val dbVal = AcousticKeywordEngine.computeFrameRmsDb(rolling)
                     _liveTestDb.value = dbVal
-                    if (dbVal < noiseFloor + 6f) {
-                        noiseFloor = (0.96f * noiseFloor + 0.04f * dbVal).coerceIn(-68f, -28f)
+                    noiseFloor = if (step < 50) {
+                        if (step == 0) dbVal else 0.9f * noiseFloor + 0.1f * dbVal
+                    } else {
+                        AcousticKeywordEngine.updateNoiseFloor(noiseFloor, dbVal)
                     }
                     val fFrame = FloatArray(frameLen) { i -> rolling[i] / 32768f }
                     val mfcc = AcousticKeywordEngine.computeMfccFrame(fFrame)
@@ -354,7 +356,7 @@ class LocalVoiceViewModel(
                     mfccWin.addLast(mfcc)
                     dbWin.addLast(dbVal)
                     step++
-                    if (step % 8 == 0 && stored.isNotEmpty()) {
+                    if (step % 4 == 0 && stored.isNotEmpty()) {
                         val sens = prefsRepo.settingsFlow.first().sensitivity
                         val res = AcousticKeywordEngine.matchAgainstTemplates(
                             mfccWin.toList(),
