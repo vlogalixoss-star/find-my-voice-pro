@@ -65,6 +65,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.crypto.RecoveryCrypto
+import com.example.data.remote.AnonymousSession
 import com.example.data.remote.DeviceRemoteDto
 import com.example.data.remote.RecoveryVerifyOutcome
 import com.example.ui.components.GlassBackdrop
@@ -117,12 +118,6 @@ fun RecoverPhoneScreen(
 
     var codeInput by remember { mutableStateOf("") }
     var showQrScanner by remember { mutableStateOf(false) }
-    var showAuthDialog by remember { mutableStateOf(false) }
-
-    if (showAuthDialog) {
-        UsernameAuthDialog(onDismiss = { showAuthDialog = false }, onAuthenticated = {})
-    }
-
     val camPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -176,7 +171,7 @@ fun RecoverPhoneScreen(
 
                             LuminousActionButton(
                                 text = strings.signInWithUsername,
-                                onClick = { showAuthDialog = true },
+                                onClick = { AnonymousSession.ensureSignedIn() },
                                 modifier = Modifier.fillMaxWidth(),
                                 testTag = "recover_username_signin_button"
                             )
@@ -775,7 +770,7 @@ fun DeviceDetailsScreen(
                             Text(strings.technicalLimitationsBody, style = MaterialTheme.typography.bodyMedium, color = tokens.textSecondary)
                         }
 
-                        // Unlink & Sign Out
+                        // Unlink device
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -790,15 +785,6 @@ fun DeviceDetailsScreen(
                                 Icon(Icons.Rounded.LinkOff, null, tint = CrimsonAlert, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(strings.unlinkDeviceBtn, color = CrimsonAlert)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    Firebase.auth.signOut()
-                                    onSignedOut()
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(strings.signOutBtn)
                             }
                         }
                         Spacer(modifier = Modifier.height(16.dp))
