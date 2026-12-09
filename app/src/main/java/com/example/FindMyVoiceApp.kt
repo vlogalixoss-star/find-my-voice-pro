@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
 import com.example.core.ads.AdManager
+import com.example.data.remote.AnonymousSession
 import org.osmdroid.config.Configuration
 import java.io.File
 
@@ -15,6 +16,7 @@ class FindMyVoiceApp : Application() {
         createNotificationChannels()
         configureOsmdroid()
         AdManager.initializeIfConfigured(this)
+        AnonymousSession.ensureSignedIn()
     }
 
     private fun configureOsmdroid() {
