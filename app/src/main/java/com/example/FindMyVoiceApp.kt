@@ -16,6 +16,7 @@ class FindMyVoiceApp : Application() {
         createNotificationChannels()
         configureOsmdroid()
         AdManager.initializeIfConfigured(this)
+        AnonymousSession.init(this)
         AnonymousSession.ensureSignedIn()
     }
 
