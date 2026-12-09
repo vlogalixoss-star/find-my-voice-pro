@@ -293,11 +293,6 @@ fun SettingsScreen(
     val settings by localViewModel.settings.collectAsStateWithLifecycle()
 
     var deviceNameDraft by remember(settings.deviceName) { mutableStateOf(settings.deviceName) }
-    var showAuthDialog by remember { mutableStateOf(false) }
-
-    if (showAuthDialog) {
-        UsernameAuthDialog(onDismiss = { showAuthDialog = false }, onAuthenticated = {})
-    }
 
     GlassBackdrop(modifier = modifier) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -395,26 +390,6 @@ fun SettingsScreen(
                             Switch(
                                 checked = settings.adsEnabled,
                                 onCheckedChange = { localViewModel.setAdsEnabled(it) }
-                            )
-                        }
-                    }
-
-                    // Account Card
-                    GlassCard(modifier = Modifier.fillMaxWidth()) {
-                        if (currentUser != null) {
-                            Text(currentUser.displayName ?: currentUser.uid, style = MaterialTheme.typography.titleMedium, color = tokens.accentCyan)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedButton(
-                                onClick = { Firebase.auth.signOut() },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(strings.signOutBtn)
-                            }
-                        } else {
-                            LuminousActionButton(
-                                text = strings.signInWithUsername,
-                                onClick = { showAuthDialog = true },
-                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
