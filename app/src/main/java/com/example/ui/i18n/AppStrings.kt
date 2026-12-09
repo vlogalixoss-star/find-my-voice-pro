@@ -325,7 +325,7 @@ private fun arabicStrings() = AppStrings(
     rotateConfirmBody = "سيتم إبطال الكود القديم فوراً وفصل جميع الهواتف المرتبطة به سابقاً.",
     syncDeviceCloudBtn = "ربط وحفظ بصمة الجهاز سحابياً",
     syncedToCloudBadge = "محمي ومتزامن سحابياً",
-    notSyncedBadge = "محلي فقط (سجّل الدخول لتفعيل الاسترداد عن بُعد)",
+    notSyncedBadge = "محلي فقط (بانتظار الإنترنت لتفعيل الاسترداد عن بُعد)",
     howToUseTitle = "كيف أستخدم التطبيق؟",
     howToUseSteps = listOf(
         "1. ثبت التطبيق وامنحه الصلاحيات المطلوبة (الميكروفون، والموقع للاسترداد الاختياري).",
@@ -339,9 +339,9 @@ private fun arabicStrings() = AppStrings(
         "9. اعرض موقع الهاتف إذا كان متصلاً ويرسل بيانات الموقع، أو أرسل تنبيهاً صوتياً."
     ),
 
-    authRequiredTitle = "مصادقة آمنة للاسترداد عن بُعد",
-    authRequiredDesc = "ميزة العثور على الهاتف بالصوت تعمل دون حساب. أما الاسترداد عن بُعد فيتطلب اسم مستخدم وكلمة سر لحماية جهازك ومنع التتبع غير المصرح به.",
-    signInWithUsername = "تسجيل الدخول باسم المستخدم",
+    authRequiredTitle = "جارٍ تجهيز الاسترداد عن بُعد",
+    authRequiredDesc = "التطبيق مفتوح للجميع دون تسجيل دخول. يتصل بالخدمة تلقائياً في الخلفية؛ تأكد من اتصال الإنترنت ثم أعد المحاولة.",
+    signInWithUsername = "إعادة المحاولة",
     signOutBtn = "تسجيل الخروج",
     enterRecoveryCodeLabel = "أدخل كود الاسترداد (مثال: FVM-8K2P-7X9M-4Q6R)",
     verifyAndFindBtn = "تحقق واعرض الجهاز",
@@ -515,7 +515,7 @@ private fun frenchStrings() = AppStrings(
     rotateConfirmBody = "L'ancien code sera immédiatement invalidé et les appareils liés déconnectés.",
     syncDeviceCloudBtn = "Protéger & synchroniser l'appareil",
     syncedToCloudBadge = "Synchronisé & protégé",
-    notSyncedBadge = "Hors ligne uniquement (connexion requise pour le suivi à distance)",
+    notSyncedBadge = "Local uniquement (Internet requis pour le suivi à distance)",
     howToUseTitle = "Comment utiliser l'application ?",
     howToUseSteps = listOf(
         "1. Installez l'application et accordez les permissions requises.",
@@ -529,9 +529,9 @@ private fun frenchStrings() = AppStrings(
         "9. Consultez la position si l'appareil est connecté ou déclenchez une alerte."
     ),
 
-    authRequiredTitle = "Authentification requise",
-    authRequiredDesc = "La recherche vocale locale ne nécessite aucun compte. La récupération à distance exige un nom d'utilisateur et un mot de passe.",
-    signInWithUsername = "Se connecter avec un nom d’utilisateur",
+    authRequiredTitle = "Préparation de la récupération à distance",
+    authRequiredDesc = "L'application est ouverte à tous, sans connexion. Elle se connecte automatiquement en arrière-plan ; vérifiez Internet puis réessayez.",
+    signInWithUsername = "Réessayer",
     signOutBtn = "Déconnexion",
     enterRecoveryCodeLabel = "Code de récupération (ex : FVM-8K2P-7X9M-4Q6R)",
     verifyAndFindBtn = "Vérifier et localiser",
@@ -705,7 +705,7 @@ private fun englishStrings() = AppStrings(
     rotateConfirmBody = "The old code will be immediately revoked and all previously linked recovery devices will lose access.",
     syncDeviceCloudBtn = "Protect & Sync Device to Cloud",
     syncedToCloudBadge = "Cloud Protected & Synced",
-    notSyncedBadge = "Local Only (Sign in to enable remote recovery)",
+    notSyncedBadge = "Local Only (Internet needed to enable remote recovery)",
     howToUseTitle = "How Do I Use the App?",
     howToUseSteps = listOf(
         "1. Install the app and grant required permissions.",
@@ -719,9 +719,9 @@ private fun englishStrings() = AppStrings(
         "9. View live or last-known location and trigger remote alerts."
     ),
 
-    authRequiredTitle = "Secure Authentication Required",
-    authRequiredDesc = "Local voice finding requires no account. Remote recovery requires a username and password to prevent unauthorized tracking.",
-    signInWithUsername = "Sign in with username",
+    authRequiredTitle = "Preparing remote recovery",
+    authRequiredDesc = "The app is open to everyone, no sign-in needed. It connects automatically in the background; check your internet and try again.",
+    signInWithUsername = "Retry",
     signOutBtn = "Sign Out",
     enterRecoveryCodeLabel = "Enter Recovery Code (e.g. FVM-8K2P-7X9M-4Q6R)",
     verifyAndFindBtn = "Verify & Locate",
