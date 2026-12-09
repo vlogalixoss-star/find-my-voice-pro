@@ -30,6 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 
 enum class ListeningEngineState {
@@ -58,6 +62,7 @@ class VoiceListeningService : Service() {
     private var listenJob: Job? = null
     private var audioRecord: AudioRecord? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var audioExecutor: ExecutorService? = null
 
     private lateinit var prefsRepo: UserPreferencesRepository
     private lateinit var db: AppDatabase
@@ -137,10 +142,23 @@ class VoiceListeningService : Service() {
 
     private fun startListeningLoop() {
         acquireWakeLock()
-        listenJob = serviceScope.launch {
+        // Dedicated high-priority audio thread: no jitter from the shared worker pool.
+        val executor = Executors.newSingleThreadExecutor { r ->
+            Thread({
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
+                r.run()
+            }, "FindMyVoice-Audio")
+        }
+        audioExecutor = executor
+        listenJob = serviceScope.launch(executor.asCoroutineDispatcher()) {
             prefsRepo.setListeningRequested(true)
 
             val settings = prefsRepo.settingsFlow.first()
+            // Settings are cached in memory so the audio loop never waits on DataStore.
+            val settingsRef = AtomicReference(settings)
+            launch(Dispatchers.Default) {
+                prefsRepo.settingsFlow.collect { settingsRef.set(it) }
+            }
             val storedTemplates = db.wakeWordTemplateDao().getAllTemplates()
             val templates = storedTemplates.map { it.decodeFrames() }.filter { it.isNotEmpty() }
 
@@ -214,7 +232,7 @@ class VoiceListeningService : Service() {
 
             val mfccWindow = ArrayDeque<FloatArray>(190)
             val dbWindow = ArrayDeque<Float>(190)
-            var noiseFloorDb = -52f
+            var noiseFloorDb = -60f
             var frameCounter = 0
             var consecutiveEmptyReads = 0
             var lastTriggerEpochMs = 0L
@@ -249,9 +267,12 @@ class VoiceListeningService : Service() {
                 val zcr = AcousticKeywordEngine.computeZeroCrossingRate(rollingPcm)
                 _liveAudioLevelDb.value = rmsDb
 
-                // Slowly adapt ambient noise floor when audio is quiet or unvoiced
-                if (rmsDb < noiseFloorDb + 6f) {
-                    noiseFloorDb = (0.97f * noiseFloorDb + 0.03f * rmsDb).coerceIn(-68f, -28f)
+                // Ambient noise floor: learned fast during the first 0.5 s, then tracked so that
+                // it falls quickly but rises slowly (a distant quiet voice is not treated as noise).
+                noiseFloorDb = if (frameCounter < 50) {
+                    if (frameCounter == 0) rmsDb else 0.9f * noiseFloorDb + 0.1f * rmsDb
+                } else {
+                    AcousticKeywordEngine.updateNoiseFloor(noiseFloorDb, rmsDb)
                 }
 
                 // Convert to FloatArray for MFCC extraction
@@ -285,7 +306,7 @@ class VoiceListeningService : Service() {
                     if (firstClapMs != 0L && nowMs - firstClapMs in 220L..1000L) {
                         firstClapMs = 0L
                         lastTriggerEpochMs = nowMs
-                        val clapSettings = prefsRepo.settingsFlow.first()
+                        val clapSettings = settingsRef.get()
                         _state.value = ListeningEngineState.ALERT_TRIGGERED
                         AlertAudioPlayer.startRepeatingAlert(
                             context = applicationContext,
@@ -316,13 +337,13 @@ class VoiceListeningService : Service() {
                 }
                 previousRmsDb = rmsDb
 
-                // Evaluate every 80ms (8 frames) when not currently alerting, with 4s cooldown
-                if (frameCounter % 8 == 0 &&
+                // Evaluate every 40ms (4 frames) when not currently alerting, with 4s cooldown
+                if (frameCounter % 4 == 0 &&
                     !AlertAudioPlayer.isLoopingAlert.value &&
                     nowMs - lastTriggerEpochMs > 4000L &&
                     zcr < 0.42f // Filter pure high-frequency hiss/claps
                 ) {
-                    val liveSettings = prefsRepo.settingsFlow.first()
+                    val liveSettings = settingsRef.get()
                     val result = AcousticKeywordEngine.matchAgainstTemplates(
                         liveWindowFrames = mfccWindow.toList(),
                         liveWindowDb = dbWindow.toList(),
@@ -376,6 +397,8 @@ class VoiceListeningService : Service() {
     private fun stopListeningAndRelease() {
         listenJob?.cancel()
         listenJob = null
+        audioExecutor?.shutdown()
+        audioExecutor = null
 
         try {
             audioRecord?.let { rec ->
