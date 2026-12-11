@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.os.Build
 import com.example.core.ads.AdManager
 import com.example.data.remote.AnonymousSession
+import com.example.data.remote.FirestoreProvider
 import org.osmdroid.config.Configuration
 import java.io.File
 
@@ -18,6 +19,7 @@ class FindMyVoiceApp : Application() {
         AdManager.initializeIfConfigured(this)
         AnonymousSession.init(this)
         AnonymousSession.ensureSignedIn()
+        FirestoreProvider.probeAndSelect(this)
     }
 
     private fun configureOsmdroid() {
