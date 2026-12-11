@@ -15,6 +15,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
@@ -32,14 +33,56 @@ sealed interface RecoveryVerifyOutcome {
 }
 
 class RemoteRecoveryRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val dbProvider: () -> FirebaseFirestore,
+    private val auth: FirebaseAuth = Firebase.auth,
+    private val onUnreachable: () -> Unit = {}
 ) {
+    constructor(db: FirebaseFirestore, auth: FirebaseAuth = Firebase.auth) : this({ db }, auth)
+
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        { FirestoreProvider.instance(context.applicationContext) },
+        Firebase.auth,
+        { FirestoreProvider.probeAndSelect(context.applicationContext) }
     )
+
+    // Resolved on every call so a database switch made by FirestoreProvider takes effect at once
+    private val db: FirebaseFirestore
+        get() = dbProvider()
+
+    /** Retries a read once when the cloud database is unreachable (and re-checks which database works). */
+    private suspend fun <T> withRetry(block: suspend () -> T): T {
+        var attempt = 0
+        while (true) {
+            try {
+                return block()
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code != FirebaseFirestoreException.Code.UNAVAILABLE || attempt >= 1) throw e
+                attempt++
+                onUnreachable()
+                delay(4_000L)
+            }
+        }
+    }
+
+    private fun friendlyMessage(e: Exception, fallback: String): String {
+        val fsError = generateSequence<Throwable>(e) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        return when (fsError?.code) {
+            FirebaseFirestoreException.Code.UNAVAILABLE ->
+                "Cloud database unreachable (UNAVAILABLE). Check the internet, then retry. " +
+                    "If it persists, create the Firestore database in the Firebase console.\n" +
+                    "تعذّر الوصول إلى قاعدة البيانات السحابية. تحقق من الإنترنت ثم أعد المحاولة. " +
+                    "وإن استمر الأمر فأنشئ قاعدة Firestore في Firebase."
+            FirebaseFirestoreException.Code.PERMISSION_DENIED ->
+                "Firestore rules refused the request (PERMISSION_DENIED). Publish firestore.rules in the Firebase console.\n" +
+                    "رفضت قواعد Firestore الطلب. انشر ملف firestore.rules في Firebase."
+            FirebaseFirestoreException.Code.NOT_FOUND ->
+                "Firestore database not found (NOT_FOUND). Create it in the Firebase console.\n" +
+                    "قاعدة Firestore غير موجودة. أنشئها في Firebase."
+            else -> e.localizedMessage ?: fallback
+        }
+    }
 
     private fun requireUserId(): String {
         return auth.currentUser?.uid
@@ -190,7 +233,7 @@ class RemoteRecoveryRepository(
 
             val docRef = db.collection("devices").document(deviceId)
             docPath = docRef.path
-            val existingSnap = docRef.get().await()
+            val existingSnap = withRetry { docRef.get().await() }
 
             if (!existingSnap.exists()) {
                 val payload = mapOf(
@@ -258,7 +301,7 @@ class RemoteRecoveryRepository(
         lookupKey: String
     ) {
         val linkRef = db.collection("recovery_links").document(lookupKey)
-        val snap = linkRef.get().await()
+        val snap = withRetry { linkRef.get().await() }
         if (!snap.exists()) {
             val salt = RecoveryCrypto.generateSaltHex()
             val verifier = RecoveryCrypto.deriveVerifierHash(recoveryCode, salt)
@@ -468,7 +511,7 @@ class RemoteRecoveryRepository(
 
         return try {
             val nowMs = System.currentTimeMillis()
-            val attemptSnap = attemptRef.get().await()
+            val attemptSnap = withRetry { attemptRef.get().await() }
             val attempt = if (attemptSnap.exists()) {
                 attemptSnap.toObject(RecoveryAttemptRemoteDto::class.java)
             } else null
@@ -479,7 +522,7 @@ class RemoteRecoveryRepository(
             }
 
             val lookupKey = RecoveryCrypto.deriveLookupKey(rawCode)
-            val linkSnap = db.collection("recovery_links").document(lookupKey).get().await()
+            val linkSnap = withRetry { db.collection("recovery_links").document(lookupKey).get().await() }
             if (!linkSnap.exists()) {
                 val attemptsLeft = recordFailedAttempt(uid, attemptRef, attempt, nowMs)
                 return if (attemptsLeft <= 0) {
@@ -520,7 +563,7 @@ class RemoteRecoveryRepository(
                 ).await()
             }
 
-            val deviceSnap = deviceRef.get().await()
+            val deviceSnap = withRetry { deviceRef.get().await() }
             val device = deviceSnap.toObject(
                 DeviceRemoteDto::class.java,
                 DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
@@ -540,7 +583,7 @@ class RemoteRecoveryRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.GET, "recovery_links")
-            RecoveryVerifyOutcome.Error(e.localizedMessage ?: "Verification failed")
+            RecoveryVerifyOutcome.Error(friendlyMessage(e, "Verification failed"))
         }
     }
 
